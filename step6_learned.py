@@ -1,4 +1,4 @@
-"""Step 6 - Learned correction of the RC model.
+"""Step 6 - Learned correction of the RC model (no solar feature: January sun is too weak to learn from).
 1) one-step fit (shown for comparison), 1b) multi-step fit (what the MPC needs), 2) 24 h validation.
 Everything in degC and kW so the result plugs straight into the MPC."""
 import json
@@ -14,21 +14,20 @@ t = d["time"].values
 T = d["reaTZon_y"].values - 273.15                       # degC
 To = d["weaSta_reaWeaTDryBul_y"].values - 273.15         # degC
 Q = d["reaQHea_y"].values / 1000                         # kW
-I = d["weaSta_reaWeaHGloHor_y"].values / 1000            # kW/m2 (solar, scaled)
 n, n_train, H = len(T), 20 * 96, 96                      # days 1-20 train, 21-25 validate
 
-FEATURES = ["dT", "Q_prev", "occ", "sin_h", "cos_h", "solar", "const"]
+FEATURES = ["dT", "Q_prev", "occ", "sin_h", "cos_h", "const"]
 
 
-def exog(tk, Ik):
-    """Forecastable features at time tk: occupancy flag, time of day, solar."""
+def exog(tk):
+    """Forecastable features at time tk: occupancy flag and time of day."""
     hour = (tk % 86400) / 3600
     occ = float(((tk // 86400) % 7 < 5) and (7 <= hour < 19))   # Jan 1 = Monday
-    return [occ, np.sin(2 * np.pi * hour / 24), np.cos(2 * np.pi * hour / 24), Ik, 1.0]
+    return [occ, np.sin(2 * np.pi * hour / 24), np.cos(2 * np.pi * hour / 24), 1.0]
 
 
 def features(k, T_now, T_prev, Q_prev):
-    return [T_now - T_prev, Q_prev] + exog(t[k], I[k])
+    return [T_now - T_prev, Q_prev] + exog(t[k])
 
 
 def rc_step(T_now, k):
@@ -71,7 +70,7 @@ print("            RC    one-step corr   multi-step corr")
 for h, i in [(1, 3), (6, 23), (12, 47), (24, 95)]:
     print(f"  {h:2d} h    {r_rc[i]:.2f}       {r_1s[i]:.2f}            {r_ms[i]:.2f}")
 
-json.dump({"features": FEATURES, "theta": theta.tolist(), "fit": "multi-step (24 h) least squares"},
+json.dump({"features": FEATURES, "theta": theta.tolist(), "fit": "multi-step (24 h) least squares, no solar"},
           open("results/correction.json", "w"), indent=2)
 
 # --- 3. Plots
@@ -85,4 +84,4 @@ ax[1].plot(hh, r_1s, label="RC + one-step correction", alpha=0.6)
 ax[1].plot(hh, r_ms, label="RC + multi-step correction", linewidth=2)
 ax[1].set_xlabel("prediction horizon [h]"); ax[1].set_ylabel("RMSE [K]")
 ax[1].set_title("24 h open-loop error (validation days)"); ax[1].legend()
-plt.tight_layout(); plt.savefig("results/learned_correction.png", dpi=120); plt.show()
+plt.tight_layout(); plt.savefig("results/learned_correction_nosolar.png", dpi=120); plt.show()
