@@ -33,17 +33,6 @@ def call(method, path, **kw):
     return body.get("payload", body) if isinstance(body, dict) else body
 
 
-def setpoint_from_plan(Qp, Tp):
-    """Turn the MPC plan into a zone setpoint [K] for BOPTEST's local controller.
-    Force full heat / no heat only if the plan holds for the next hour (avoids chattering)."""
-    hold = Qp[:4]
-    if np.all(hold >= 0.95 * M.Q_MAX):       # sustained full heat (warm-up) -> force it
-        return 25.0 + 273.15
-    if np.all(hold <= 0.05 * M.Q_MAX):       # sustained zero heat (coasting) -> force off
-        return 15.0 + 273.15
-    return Tp[1] + 273.15                    # otherwise: track the planned temperature
-
-
 testid = call("POST", f"testcases/{args.testcase}/select")["testid"]
 print("testid", testid, "| model", args.model)
 try:
@@ -82,7 +71,7 @@ try:
             else:
                 Qp, Tp, lo = M.plan(prob, par, Q, T, y["reaTZon_y"], y["time"], To_fc, lo_fc, hi_fc)
             q_plan = Qp[0]
-            sp = setpoint_from_plan(Qp, Tp)
+            sp = M.setpoint_from_plan(Qp, Tp)
         except RuntimeError as e:
             print("solver failed, fallback 21 °C:", e)
             sp, q_plan = 21.0 + 273.15, np.nan

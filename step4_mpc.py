@@ -58,6 +58,17 @@ def plan(prob, par, Q, T, T_now_K, t_now, To_forecast_K, lo_K=None, hi_K=None):
     return Q.value, T.value, lo
 
 
+def setpoint_from_plan(Qp, Tp):
+    """Turn the MPC plan into a zone setpoint [K] for BOPTEST's local controller.
+    Force full heat / no heat only if the plan holds for the next hour (avoids chattering)."""
+    hold = Qp[:4]
+    if np.all(hold >= 0.95 * Q_MAX):         # sustained full heat (warm-up) -> force it
+        return 25.0 + 273.15
+    if np.all(hold <= 0.05 * Q_MAX):         # sustained zero heat (coasting) -> force off
+        return 15.0 + 273.15
+    return Tp[1] + 273.15                    # otherwise: track the planned temperature
+
+
 if __name__ == "__main__":
     t = d["time"].values
     T_meas, To_meas = d["reaTZon_y"].values, d["weaSta_reaWeaTDryBul_y"].values
