@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Economic MPC with Learned Residual Dynamics for Energy-Efficient Building Heating</title>
+<meta name="description" content="IFT6162 project by Mishal Ahamed Harlavi: economic model predictive control for heating a BOPTEST building, with and without a learned model correction.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script src="site_data.js"></script>
+<style>
+:root{
+  --night:#0F2A3F; --night2:#16374F; --frost:#F2F5F7; --paper:#FFFFFF;
+  --ink:#18232D; --muted:#5A6875; --rule:#D5DDE3; --rule2:#E6EBEF;
+  --base:#5F6B76; --rc:#2B6CB0; --ln:#2F855A; --ls:#C98A1E; --bound:#B42318;
+  --cold:#2C5F8A; --warm:#D9822B;
+  --sans:"Familjen Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --serif:"Source Serif 4",Georgia,"Times New Roman",serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{margin:0;background:var(--frost);color:var(--ink);font:18px/1.72 var(--serif);-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4,nav,button,select,label,table,.ui,figcaption,.kpi,.legend,summary{font-family:var(--sans)}
+a{color:var(--rc);text-underline-offset:3px}
+:focus-visible{outline:3px solid #F2B84B;outline-offset:2px;border-radius:3px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.86em;background:#E7EDF1;padding:1px 5px;border-radius:4px}
+p{margin:0 0 1em}
+
+/* ---------- hero ---------- */
+.hero{background:var(--night);color:#EAF1F6;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;inset:auto 0 0 0;height:5px;
+  background:linear-gradient(90deg,#1F4E79,#7FA7C9 40%,#E8EDEF 58%,#F0C27B 70%,#B4432A)}
+.hero-in{max-width:1180px;margin:0 auto;padding:64px 32px 56px}
+.hero h1{font-size:clamp(30px,4.3vw,54px);line-height:1.06;letter-spacing:-.022em;font-weight:600;margin:0;max-width:24ch;text-wrap:balance}
+.who{display:grid;grid-template-columns:auto auto;gap:4px 40px;justify-content:start;margin-top:28px;font-family:var(--sans);font-size:16px;color:#B8CBDA}
+.who b{color:#fff;font-weight:600;font-size:19px}
+.question{font-size:clamp(19px,1.9vw,23px);font-style:italic;color:#D7E3EC;max-width:46ch;margin:30px 0 0;line-height:1.5}
+.fp{margin-top:44px}
+.fp-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px 30px;font-family:var(--sans)}
+.fp-head h2{font-size:19px;font-weight:600;margin:0;color:#fff}
+.fp-head p{font-size:15px;color:#A9BFD0;margin:4px 0 0;max-width:62ch;font-family:var(--sans);line-height:1.5}
+.legend{display:flex;align-items:center;gap:10px;font-size:13.5px;color:#A9BFD0}
+.legend .bar{width:220px;height:10px;border-radius:2px;
+  background:linear-gradient(90deg,#1F4E79 0%,#7FA7C9 36%,#E8EDEF 62%,#F0C27B 76%,#E9A44C 86%,#B4432A 100%);position:relative}
+.legend .ticks{position:relative;width:220px;height:16px;font-size:12px}
+.legend .ticks span{position:absolute;transform:translateX(-50%)}
+.fp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:18px}
+.fp-grid.reveal{animation:wipe 1.4s cubic-bezier(.2,.7,.2,1) both}
+@keyframes wipe{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
+.fp-cell h3{font-size:16px;font-weight:600;margin:0 0 4px;color:#fff;display:flex;justify-content:space-between;gap:8px}
+.fp-cell h3 span{color:#A9BFD0;font-weight:400;font-size:14px}
+.fp-plot{height:300px}
+.fp-note{font-family:var(--sans);font-size:15px;color:#A9BFD0;margin-top:14px}
+.findings{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:40px;border-top:1px solid rgba(255,255,255,.16)}
+.findings p{font-family:var(--sans);font-size:16.5px;line-height:1.5;color:#CFDDE8;margin:0;padding:20px 24px 0 0}
+.findings p + p{padding-left:24px;border-left:1px solid rgba(255,255,255,.16)}
+.findings b{display:block;font-size:30px;line-height:1.1;color:#fff;font-weight:600;letter-spacing:-.01em;margin-bottom:6px;font-variant-numeric:tabular-nums}
+
+/* ---------- nav ---------- */
+nav{position:sticky;top:0;z-index:20;background:rgba(242,245,247,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule)}
+nav .in{max-width:1180px;margin:0 auto;padding:0 32px;display:flex;gap:26px;overflow-x:auto;white-space:nowrap;font-size:15px}
+nav a{color:var(--muted);text-decoration:none;padding:14px 0;border-bottom:2px solid transparent}
+nav a:hover,nav a.on{color:var(--ink);border-bottom-color:var(--rc)}
+
+/* ---------- sections ---------- */
+.sec{max-width:1180px;margin:0 auto;padding:76px 32px;display:grid;grid-template-columns:230px minmax(0,1fr);gap:56px;border-bottom:1px solid var(--rule)}
+.sec > header h2{position:sticky;top:84px;margin:0;font-size:27px;line-height:1.15;font-weight:600;letter-spacing:-.012em}
+.sec > header p{position:sticky;top:160px;font-family:var(--sans);font-size:15px;color:var(--muted);line-height:1.5;margin-top:10px}
+.body{min-width:0}
+.prose{max-width:68ch}
+.lead{font-size:21px;line-height:1.6}
+h3{font-size:21px;font-weight:600;margin:46px 0 10px;letter-spacing:-.005em}
+h3:first-child{margin-top:0}
+.panel{background:var(--paper);border:1px solid var(--rule);border-radius:10px;padding:24px 26px;margin:22px 0}
+.howto{font-family:var(--sans);font-size:16px;line-height:1.55;color:#2C3A47;border-left:3px solid var(--rc);padding:2px 0 2px 16px;margin:14px 0 18px;max-width:72ch}
+.howto b{font-weight:600}
+figcaption{font-size:14.5px;color:var(--muted);line-height:1.5;margin-top:10px}
+.shows{max-width:68ch;margin-top:18px}
+.shows b{font-family:var(--sans);font-weight:600}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.two > .panel{margin:0}
+
+/* controls */
+.controls{display:flex;flex-wrap:wrap;gap:16px 30px;align-items:end;margin-bottom:10px}
+.controls label{font-size:13.5px;color:var(--muted);display:flex;flex-direction:column;gap:6px}
+select{font:500 15px var(--sans);padding:7px 30px 7px 12px;border-radius:7px;border:1px solid var(--rule);background:#fff;color:var(--ink)}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden;background:#fff}
+.seg button{font:500 14.5px var(--sans);border:0;background:none;padding:7px 14px;cursor:pointer;color:var(--ink)}
+.seg button + button{border-left:1px solid var(--rule)}
+.seg button[aria-pressed="true"]{background:var(--night);color:#fff}
+input[type=range]{accent-color:var(--night);width:170px}
+.check{flex-direction:row!important;align-items:center;gap:8px!important;font-size:15px!important;color:var(--ink)!important;padding-bottom:6px}
+.status{font-family:var(--sans);font-size:14.5px;color:var(--muted);margin:4px 0 0}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:14px;border-top:1px solid var(--rule2)}
+.kpi{padding:14px 16px 0 0}
+.kpi + .kpi{padding-left:16px;border-left:1px solid var(--rule2)}
+.kpi b{display:block;font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2}
+.kpi span{font-size:13.5px;color:var(--muted);line-height:1.35;display:block}
+
+/* tables */
+table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{padding:9px 12px;border-bottom:1px solid var(--rule2);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:500;font-size:13.5px;border-bottom:1px solid var(--rule)}
+tr.hl td{background:#FFF4DC}
+td .sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:0}
+.tablewrap{overflow-x:auto;margin-top:12px}
+
+/* math */
+.math{border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:12px 0;margin:20px 0;overflow-x:auto}
+.math .row{display:grid;grid-template-columns:110px 1fr;align-items:center;gap:14px}
+.math .row + .row{border-top:1px dashed var(--rule2)}
+.math .lab{font-family:var(--sans);font-weight:600;font-size:15px;color:var(--night)}
+.math .katex-display{margin:.55em 0;text-align:left}
+.math .katex-display > .katex{text-align:left}
+.symbols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 30px;font-family:var(--sans);font-size:15px;color:#2C3A47;line-height:1.5;margin:0;padding:0;list-style:none}
+.symbols i{font-family:var(--serif);font-weight:600}
+
+/* controllers */
+.ctrls{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:1px solid var(--rule);margin:18px 0 48px}
+.ctrls div{padding:18px 20px 4px 0;font-size:16.5px;line-height:1.6}
+.ctrls div + div{padding-left:20px;border-left:1px solid var(--rule)}
+.ctrls h4{margin:0 0 6px;font-size:17px;font-weight:600;display:flex;align-items:center;gap:8px}
+.dot{width:11px;height:11px;border-radius:50%;display:inline-block}
+
+/* model card */
+.params{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border:1px solid var(--rule);border-radius:10px;background:#fff;margin:20px 0}
+.params div{padding:16px 18px;font-family:var(--sans)}
+.params div:nth-child(n+4){border-top:1px solid var(--rule2)}
+.params div:not(:nth-child(3n+1)){border-left:1px solid var(--rule2)}
+.params b{display:block;font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.params span{font-size:13.5px;color:var(--muted)}
+
+/* bars */
+.hbars{font-family:var(--sans);font-size:14.5px}
+.hb{display:grid;grid-template-columns:150px 1fr 70px;align-items:center;gap:10px;margin:7px 0}
+.hb .track{height:16px;background:#EEF2F5;border-radius:3px;overflow:hidden}
+.hb .fill{height:100%;border-radius:3px}
+.hb .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.hgroup + .hgroup{margin-top:16px;padding-top:12px;border-top:1px solid var(--rule2)}
+.hgroup h4{margin:0 0 2px;font-size:14.5px;font-weight:600;color:var(--muted)}
+
+/* take-home */
+.take{background:var(--night);color:#fff;border-radius:12px;padding:30px 34px;margin:36px 0 0;position:relative;overflow:hidden}
+.take::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:linear-gradient(#7FA7C9,#E9A44C)}
+.take p{font-family:var(--sans);font-size:clamp(21px,2.3vw,27px);line-height:1.3;font-weight:600;margin:0;max-width:34ch;letter-spacing:-.01em}
+.take span{display:block;font-family:var(--serif);font-weight:400;font-size:17px;color:#C3D4E1;margin-top:10px;max-width:60ch;line-height:1.55;letter-spacing:0}
+
+/* lists, faq, steps */
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.cols h4{font-size:17px;margin:0 0 6px;font-weight:600}
+.cols ul{margin:0;padding-left:20px;font-size:17px}
+li{margin:5px 0}
+details{border-bottom:1px solid var(--rule);padding:4px 0}
+details:first-of-type{border-top:1px solid var(--rule)}
+summary{cursor:pointer;list-style:none;font-size:18.5px;font-weight:600;padding:14px 34px 14px 0;position:relative}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";position:absolute;right:4px;top:10px;font-size:24px;font-weight:400;color:var(--muted);transition:transform .2s}
+details[open] summary::after{transform:rotate(45deg)}
+details p{max-width:68ch;margin:0 0 16px}
+.steps{list-style:none;margin:16px 0 0;padding:0;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:44px 1fr;gap:14px;padding:14px 0;border-top:1px solid var(--rule2);margin:0}
+.steps li::before{content:counter(s);font:600 15px var(--sans);width:32px;height:32px;border-radius:50%;border:1.5px solid var(--night);display:grid;place-items:center;color:var(--night)}
+.steps b{font-family:var(--sans);font-weight:600}
+.steps p{margin:2px 0 0;font-size:16.5px;color:#334250}
+pre{background:var(--night);color:#DCE8F1;border-radius:10px;padding:18px 20px;overflow-x:auto;font-size:14.5px;line-height:1.6;margin:20px 0}
+pre code{background:none;padding:0;color:inherit}
+
+.plot{width:100%;height:440px}
+.plot.mid{height:340px}
+.plot.sm{height:300px}
+
+/* loop animation */
+.loop svg{width:100%;height:auto;display:block}
+.loop text{font-family:var(--sans)}
+.flow{stroke-dasharray:6 8;animation:dash 1.1s linear infinite}
+@keyframes dash{to{stroke-dashoffset:-28}}
+
+footer{max-width:1180px;margin:0 auto;padding:40px 32px 70px;font-family:var(--sans);font-size:15px;color:var(--muted);display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}
+.refs{font-size:16px;line-height:1.6}
+.refs p{margin:0 0 10px}
+
+@media (max-width:900px){
+  .sec{grid-template-columns:1fr;gap:18px;padding:56px 20px}
+  .sec > header h2,.sec > header p{position:static}
+  .hero-in{padding:44px 20px 40px}
+  nav .in{padding:0 20px}
+  .fp-grid,.findings,.two,.ctrls,.cols,.symbols,.who{grid-template-columns:1fr}
+  .findings p + p{padding-left:0;border-left:0;border-top:1px solid rgba(255,255,255,.16)}
+  .findings p{padding-bottom:18px}
+  .ctrls div + div{padding-left:0;border-left:0;border-top:1px solid var(--rule)}
+  .kpis{grid-template-columns:1fr 1fr}
+  .kpi:nth-child(3){padding-left:0;border-left:0}
+  .params{grid-template-columns:1fr 1fr}
+  .params div{border-left:0!important;border-top:1px solid var(--rule2)}
+  .math .row{grid-template-columns:1fr;gap:0}
+  .hb{grid-template-columns:110px 1fr 56px}
+  .fp-plot{height:250px}
+  .panel{padding:18px 16px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .flow,.fp-grid.reveal{animation:none}
+}
+</style>
+</head>
+<body>
+
+<!-- =================== HERO =================== -->
+<div class="hero"><div class="hero-in">
+  <h1>Economic Model Predictive Control with Learned Residual Dynamics for Energy-Efficient Building Heating</h1>
+  <div class="who">
+    <b>Mishal Ahamed Harlavi</b><span>IFT6162 Reinforcement Learning and Optimal Control</span>
+    <span>Polytechnique Montréal</span><span>Université de Montréal and Mila, Fall 2026</span>
+  </div>
+  <p class="question">A controller that plans with a model of the building can heat it with less energy. If we learn a better model from data, does it heat even better?</p>
+
+  <div class="fp" id="fp">
+    <div class="fp-head">
+      <div>
+        <h2>Two weeks of February, every 15 minutes</h2>
+        <p>Room temperature during the official BOPTEST test. Each row is one day, from midnight to midnight. Blue is below the 21 °C occupied comfort bound, pale is right at it, orange is heat beyond what comfort needs.</p>
+      </div>
+      <div class="legend" aria-hidden="true"><div><div class="bar"></div><div class="ticks"><span style="left:0;transform:none">14 °C</span><span style="left:63.6%">21</span><span style="left:100%;transform:translateX(-100%)">25 °C</span></div></div></div>
+    </div>
+    <div class="fp-grid" id="fpGrid">
+      <div class="fp-cell"><h3>Built-in rules <span>baseline</span></h3><div class="fp-plot" id="fp0"></div></div>
+      <div class="fp-cell"><h3>RC-MPC <span>0.25 K margin</span></h3><div class="fp-plot" id="fp1"></div></div>
+      <div class="fp-cell"><h3>Learned MPC <span>0.25 K margin</span></h3><div class="fp-plot" id="fp2"></div></div>
+    </div>
+    <p class="fp-note" id="fpNote">Hover over any cell for the exact time and temperature.</p>
+  </div>
+
+  <div class="findings">
+    <p><b>7.4% less energy</b>RC-MPC against the building's own rules, with similar discomfort (0.14 vs 0.12 K⋅h).</p>
+    <p><b>61% less discomfort</b>RC-MPC with a 0.5 K safety margin, while still using 4.6% less energy.</p>
+    <p><b>A third less error</b>from the learned correction on 24 h predictions, but no extra energy saved in closed loop.</p>
+  </div>
+</div></div>
+
+<nav aria-label="Sections"><div class="in">
+  <a href="#question">Question</a><a href="#building">Building</a><a href="#controller">Controller</a>
+  <a href="#tradeoff">Energy vs comfort</a><a href="#explorer">Explorer</a><a href="#findings">Findings</a>
+  <a href="#faq">Questions</a><a href="#reproduce">Reproduce</a>
+</div></nav>
+
+<!-- =================== QUESTION =================== -->
+<section class="sec" id="question">
+  <header><h2>The question</h2><p>Why heating is a planning problem.</p></header>
+  <div class="body">
+    <div class="prose">
+      <p class="lead">Buildings use about 30% of the world's final energy [1], and in cold climates much of it goes to space heating. Most large buildings are still heated by fixed rules: one daytime setpoint, a night setback, and a morning warm-up that starts at the same clock time whatever the weather.</p>
+      <p>A building is slow. This one takes more than a day to respond fully to a change in heating, so heat added at 3 a.m. is still in the walls at 9 a.m. Fixed rules cannot use that. A model predictive controller (MPC) can: every 15 minutes it looks 24 hours ahead with a model of the building and the weather forecast, picks the cheapest heating plan that keeps people comfortable, applies the first 15 minutes of it, and plans again.</p>
+      <p>An MPC is only as good as its model. This project compares a simple physics model with the same model plus a correction learned from data, and asks whether the more accurate model also makes better heating decisions.</p>
+    </div>
+
+    <figure class="panel loop" style="margin-top:30px">
+      <svg viewBox="0 0 980 410" role="img" aria-labelledby="loopT loopD" id="loopSvg">
+        <title id="loopT">The MPC control loop</title>
+        <desc id="loopD">The MPC sends a zone setpoint to the BOPTEST building, receives the measured room temperature and heat use back, and re-plans every 15 minutes using a weather forecast and its model.</desc>
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0F2A3F"/></marker>
+          <marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5A6875"/></marker>
+          <marker id="ahn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2F855A"/></marker>
+        </defs>
+        <text x="180" y="28" text-anchor="middle" font-size="15" fill="#5A6875">weather forecast and comfort schedule</text>
+        <path class="flow" d="M180,40 L180,104" stroke="#5A6875" stroke-width="2.5" fill="none" marker-end="url(#ahg)"/>
+        <rect x="60" y="110" width="240" height="110" rx="12" fill="#2B6CB0"/>
+        <text x="180" y="155" text-anchor="middle" font-size="23" font-weight="600" fill="#fff">MPC</text>
+        <text x="180" y="183" text-anchor="middle" font-size="15" fill="#E3EEF9">plans the next 24 h</text>
+        <text x="180" y="203" text-anchor="middle" font-size="15" fill="#E3EEF9">every 15 minutes</text>
+        <path class="flow" d="M180,268 L180,226" stroke="#2F855A" stroke-width="2.5" fill="none" marker-end="url(#ahn)"/>
+        <text x="180" y="288" text-anchor="middle" font-size="15" fill="#2F855A">model: RC physics, optionally plus a learned correction</text>
+        <rect x="640" y="110" width="280" height="110" rx="12" fill="#F2F5F7" stroke="#0F2A3F" stroke-width="2"/>
+        <text x="780" y="155" text-anchor="middle" font-size="23" font-weight="600" fill="#0F2A3F">Building</text>
+        <text x="780" y="183" text-anchor="middle" font-size="15" fill="#0F2A3F">BOPTEST emulator</text>
+        <text x="780" y="203" text-anchor="middle" font-size="15" fill="#0F2A3F">radiators on district heating</text>
+        <path id="pSet" d="M305,140 L632,140" stroke="#0F2A3F" stroke-width="2.2" fill="none" marker-end="url(#ah)"/>
+        <path id="pMeas" d="M632,192 L305,192" stroke="#5A6875" stroke-width="2.2" fill="none" marker-end="url(#ahg)"/>
+        <text x="468" y="128" text-anchor="middle" font-size="15" fill="#0F2A3F">zone setpoint, the first step of the plan</text>
+        <text x="468" y="216" text-anchor="middle" font-size="15" fill="#5A6875">measured room temperature and heat use</text>
+        <circle r="7" fill="#2B6CB0"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#pSet"/></animateMotion></circle>
+        <circle r="7" fill="#5A6875"><animateMotion dur="2.4s" begin="1.2s" repeatCount="indefinite"><mpath href="#pMeas"/></animateMotion></circle>
+        <g id="rh"></g>
+      </svg>
+      <figcaption>The strip at the bottom is the receding horizon. The MPC plans 24 hours (blue window), applies only the first 15 minutes (dark block), then moves forward and plans again with new measurements.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- =================== BUILDING =================== -->
+<section class="sec" id="building">
+  <header><h2>The building and the test</h2><p>BOPTEST, and the model the MPC plans with.</p></header>
+  <div class="body">
+    <div class="prose">
+      <h3>BOPTEST</h3>
+      <p>BOPTEST, the Building Optimization Testing framework [2], is an open benchmark from IBPSA Project 1 for comparing building controllers fairly. Each test case is a detailed Modelica model of a building that runs in Docker behind a web API. A controller reads measurements and sends control inputs at every step, and BOPTEST simulates the response. Weather, test periods, comfort limits and the scoring KPIs are fixed by the benchmark, so every controller is scored the same way.</p>
+      <p>This project uses <code>singlezone_commercial_hydronic</code>, a university building in Copenhagen modeled as one zone, heated by radiators on district heating, with an air-handling unit for ventilation. Its built-in controller is the baseline: a fixed daytime setpoint, a night setback, and a warm-up at a fixed clock time, earlier on Mondays. My controllers act the way a supervisory controller would in a real building, by overriding the zone setpoint (<code>oveTZonSet_u</code>) every 15 minutes.</p>
+      <p>The model is fitted on January data. Every result on this page is from the official two-week February test period (<code>peak_heat_day</code>), which was never used for fitting.</p>
+
+      <h3>The RC model</h3>
+      <p>The building is reduced to one thermal node: a heat capacity C (the air, furniture and concrete) losing heat to the outside through a conductance UA. Discretized with forward Euler at 15-minute steps, it has three coefficients, fitted by least squares on January data collected with random setpoints.</p>
+    </div>
+    <div class="params" role="list">
+      <div role="listitem"><b>0.9908</b><span><i>a</i>, how much temperature carries over each step</span></div>
+      <div role="listitem"><b>0.0095</b><span><i>b</i>₁, weight on outdoor temperature</span></div>
+      <div role="listitem"><b>1.15 × 10⁻⁶</b><span><i>b</i>₂, kelvin per watt per step</span></div>
+      <div role="listitem"><b>7.8 × 10⁸ J/K</b><span>heat capacity C</span></div>
+      <div role="listitem"><b>8.0 kW/K</b><span>heat loss coefficient UA</span></div>
+      <div role="listitem"><b>27 h</b><span>time constant τ = C / UA</span></div>
+    </div>
+    <p class="prose">A 27-hour time constant against 15-minute decisions is why planning pays off. Over 24 hours of open-loop prediction this model is off by 1.64 K on average (RMSE), which is the gap the learned correction tries to close.</p>
+  </div>
+</section>
+
+<!-- =================== CONTROLLER =================== -->
+<section class="sec" id="controller">
+  <header><h2>The controller</h2><p>One linear program, solved every 15 minutes.</p></header>
+  <div class="body">
+    <div class="math">
+      <div class="row"><span class="lab">Model</span><span class="tex">T_{k+1} = a\,T_k + b_1\,T_{\mathrm{out},k} + b_2\,Q_k + \text{learned correction}</span></div>
+      <div class="row"><span class="lab">Objective</span><span class="tex">\min_{\{Q_k,\,s_k\}} \; \sum_{k=0}^{N-1} \mathrm{price}_k\,Q_k\,\Delta t \;+\; \rho \sum_{k=0}^{N-1} s_k</span></div>
+      <div class="row"><span class="lab">Subject to</span><span class="tex">0 \le Q_k \le Q_{\max}, \qquad T_k \ge T_{\mathrm{low},k} + \text{margin} - s_k, \qquad s_k \ge 0</span></div>
+      <div class="row"><span class="lab">Horizon</span><span class="tex">\Delta t = 15\ \text{min}, \qquad N = 96 \;\; (24\ \text{h})</span></div>
+    </div>
+    <ul class="symbols">
+      <li><i>T</i>: zone temperature, the state</li>
+      <li><i>Q</i>: heat delivered, the decision (0 to 200 kW)</li>
+      <li><i>T</i><sub>out</sub>: outdoor temperature from the forecast</li>
+      <li><i>T</i><sub>low</sub>: BOPTEST's comfort bound, 21 °C occupied and 15 °C otherwise</li>
+      <li><i>s</i>: slack, so comfort can be violated at a high cost (ρ = 1000) instead of the problem becoming infeasible</li>
+      <li>margin: a safety buffer added to the bound in occupied hours only</li>
+    </ul>
+    <p class="prose" style="margin-top:18px">Everything is linear, so the problem is a linear program that CVXPY solves in milliseconds. The heat price is constant in this test case, so minimizing cost here means minimizing energy.</p>
+
+    <h3>Three controllers</h3>
+    <div class="ctrls">
+      <div><h4><span class="dot" style="background:var(--base)"></span>Baseline</h4>The building's built-in rules, run unchanged. Its first 48 hours reproduce BOPTEST's stored reference KPIs exactly.</div>
+      <div><h4><span class="dot" style="background:var(--rc)"></span>RC-MPC</h4>The MPC above, planning with the RC model alone.</div>
+      <div><h4><span class="dot" style="background:var(--ln)"></span>Learned MPC</h4>The same MPC with a linear correction added to the model, learned from January data.</div>
+    </div>
+
+    <div class="prose">
+      <h3>The learned correction</h3>
+      <p>The correction is a linear function of the last temperature change, the previous heat input, occupancy, and the time of day (as a sine and cosine), plus a constant. Keeping it linear keeps the MPC a linear program.</p>
+      <p>How it is fitted matters more than what it contains. Fitted to 15-minute errors, it looked better one step ahead but made multi-hour predictions worse, because the MPC feeds the model its own predictions and small errors compound. Fitted instead on 24-hour rollouts, the way the MPC actually uses it, the 24 h error fell from 1.64 K to 1.08 K. A first version also used solar radiation; the final one does not, for reasons shown in the findings.</p>
+
+      <h3>From plan to setpoint</h3>
+      <p>The MPC plans heat, but the building only accepts a temperature setpoint, which its own local loop then tracks. The plan is translated: full heat for the next hour sends 25 °C, no heat for the next hour sends 15 °C, and anything in between sends the planned temperature. Holding for an hour stops the setpoint from chattering.</p>
+    </div>
+  </div>
+</section>
+
+<!-- =================== GRAPH A =================== -->
+<section class="sec" id="tradeoff">
+  <header><h2>Energy vs comfort</h2><p>Interactive graph A: every 14-day test on one chart.</p></header>
+  <div class="body">
+    <p class="howto"><b>How to read it.</b> Each point is one complete two-week test, scored by BOPTEST. Lower is less heating energy, further left is less discomfort, so the bottom-left corner is best. Points joined by a line are one controller at three safety margins (0.5, 0.25 and 0 K). A smaller margin saves energy but lets the room fall below 21 °C more often. Hover for the numbers, and click a point to find it in the table.</p>
+    <div class="panel">
+      <div class="controls">
+        <label>Show
+          <span class="seg" id="segShow" role="group" aria-label="Which controllers to show">
+            <button aria-pressed="true" data-v="all">All controllers</button><button aria-pressed="false" data-v="rc">RC-MPC and baseline</button><button aria-pressed="false" data-v="learn">Learned models</button>
+          </span></label>
+      </div>
+      <div id="pareto" class="plot"></div>
+      <figcaption>Discomfort uses a log scale. Runs with zero discomfort are drawn at 0.01 K⋅h.</figcaption>
+      <div class="tablewrap"><table id="kpiTable"></table></div>
+    </div>
+    <p class="shows"><b>What it shows.</b> RC-MPC uses less energy than the baseline at every sensible margin: 7.4% less with similar discomfort at 0.25 K, or 4.6% less while also cutting discomfort by 61% at 0.5 K. The learned MPCs sit above the RC-MPC line. Where they beat it on comfort, they pay for it in energy.</p>
+  </div>
+</section>
+
+<!-- =================== GRAPH B =================== -->
+<section class="sec" id="explorer">
+  <header><h2>Closed-loop explorer</h2><p>Interactive graph B: what each controller actually did.</p></header>
+  <div class="body">
+    <p class="howto"><b>How to read it.</b> These are the real BOPTEST trajectories behind graph A, at 15-minute resolution. Choose a controller and margin and compare it with the baseline over any window of the test. Top: room temperature against the comfort bound (red dashes). Bottom: the heat the building actually used. The four numbers are that run's official KPIs for the full two weeks.</p>
+    <div class="panel">
+      <div class="controls">
+        <label>Controller
+          <select id="xCtrl"><option value="rc">RC-MPC</option><option value="ln">Learned MPC (no solar)</option><option value="ls">Learned MPC (with solar)</option></select></label>
+        <label>Safety margin
+          <span class="seg" id="segMargin" role="group" aria-label="Safety margin"><button aria-pressed="false" data-v="0.5">0.5 K</button><button aria-pressed="true" data-v="0.25">0.25 K</button><button aria-pressed="false" data-v="0">0 K</button></span></label>
+        <label>Window
+          <span class="seg" id="segWin" role="group" aria-label="Window length"><button aria-pressed="true" data-v="2">2 days</button><button aria-pressed="false" data-v="7">1 week</button><button aria-pressed="false" data-v="14">2 weeks</button></span></label>
+        <label>Start on day <span class="ui"><input id="xDay" type="range" min="0" max="12" value="7" aria-label="Start day"> <b id="oXd">8</b></span></label>
+        <label class="check"><input id="xBase" type="checkbox" checked> Show baseline</label>
+      </div>
+      <p class="status" id="xStatus">Loading the run traces.</p>
+      <div id="xT" class="plot sm"></div>
+      <div id="xQ" class="plot sm"></div>
+      <div class="kpis">
+        <div class="kpi"><b id="kE">–</b><span>energy over 14 days, kWh/m²</span></div>
+        <div class="kpi"><b id="kDE">–</b><span>energy vs baseline (3.32)</span></div>
+        <div class="kpi"><b id="kD">–</b><span>discomfort, K⋅h (baseline 0.122)</span></div>
+        <div class="kpi"><b id="kP">–</b><span>peak heat, kW/m² (baseline 0.0354)</span></div>
+      </div>
+    </div>
+    <p class="shows"><b>What it shows.</b> The baseline keeps the room warmer than comfort requires in the afternoons, and both MPCs hold it just above the bound instead, which is where the savings come from. The MPCs also start heating earlier and more gently before the morning. The learned MPC hardly lets the building cool at night, which is where its extra energy goes. Set the margin to 0 K to see energy drop further while the room falls below the bound in the mornings.</p>
+  </div>
+</section>
+
+<!-- =================== FINDINGS =================== -->
+<section class="sec" id="findings">
+  <header><h2>Findings</h2><p>Official BOPTEST KPIs over the 14-day February test.</p></header>
+  <div class="body">
+    <div class="tablewrap" style="margin-top:0">
+      <table>
+        <tr><th>Controller</th><th>Energy, kWh/m²</th><th>vs baseline</th><th>Discomfort, K⋅h</th><th>Peak heat, kW/m²</th></tr>
+        <tr><td><span class="sw" style="background:var(--base)"></span>Baseline, built-in rules</td><td>3.322</td><td>–</td><td>0.122</td><td>0.0354</td></tr>
+        <tr class="hl"><td><span class="sw" style="background:var(--rc)"></span>RC-MPC, 0.5 K margin</td><td>3.168</td><td>−4.6%</td><td>0.047</td><td>0.0374</td></tr>
+        <tr class="hl"><td><span class="sw" style="background:var(--rc)"></span>RC-MPC, 0.25 K margin</td><td>3.076</td><td>−7.4%</td><td>0.143</td><td>0.0382</td></tr>
+        <tr><td><span class="sw" style="background:var(--ln)"></span>Learned MPC, 0.5 K margin</td><td>3.293</td><td>−0.9%</td><td>0.000</td><td>0.0430</td></tr>
+        <tr><td><span class="sw" style="background:var(--ln)"></span>Learned MPC, 0.25 K margin</td><td>3.193</td><td>−3.9%</td><td>0.175</td><td>0.0436</td></tr>
+      </table>
+    </div>
+    <figcaption>Discomfort is degree-hours below the comfort bound over the two weeks. The learned MPC here is the final version without solar radiation. All nine runs are in the table under graph A.</figcaption>
+
+    <h3>Better predictions did not give better decisions</h3>
+    <div class="two">
+      <figure class="panel">
+        <div class="hbars">
+          <div class="hgroup"><h4>Open-loop prediction error over 24 h (RMSE)</h4>
+            <div class="hb"><span>RC model</span><div class="track"><div class="fill" style="width:68.3%;background:var(--base)"></div></div><span class="v">1.64 K</span></div>
+            <div class="hb"><span>+ 15-min fit</span><div class="track"><div class="fill" style="width:61.7%;background:#8FB9A3"></div></div><span class="v">1.48 K</span></div>
+            <div class="hb"><span>+ 24 h fit</span><div class="track"><div class="fill" style="width:45%;background:var(--ln)"></div></div><span class="v">1.08 K</span></div>
+          </div>
+          <div class="hgroup"><h4>Energy in closed loop, 0.25 K margin</h4>
+            <div class="hb"><span>RC-MPC</span><div class="track"><div class="fill" style="width:92.6%;background:var(--rc)"></div></div><span class="v">3.08</span></div>
+            <div class="hb"><span>Learned MPC</span><div class="track"><div class="fill" style="width:96.1%;background:var(--ln)"></div></div><span class="v">3.19</span></div>
+            <div class="hb"><span>Baseline</span><div class="track"><div class="fill" style="width:100%;background:var(--base)"></div></div><span class="v">3.32</span></div>
+          </div>
+        </div>
+        <figcaption>Error on held-out January data. The 15-minute fit was worse than the RC model in between, at about 2.2 K after 12 hours. Energy bars are kWh/m² over the 14-day test, scaled to the baseline.</figcaption>
+      </figure>
+      <div class="prose" style="font-size:17px">
+        <p style="margin-top:0">The learned correction made 24-hour predictions about a third more accurate, yet the learned MPC used more energy than RC-MPC. Three things explain it.</p>
+        <p><b class="ui">Fit the model for the job.</b> A one-step fit drifted over long horizons. Fitting on 24-hour rollouts fixed the prediction error, but prediction error is still not the MPC's objective.</p>
+        <p><b class="ui">Cover the test conditions.</b> The solar feature was learned in cloudy January and extrapolated badly to sunnier February.</p>
+        <p><b class="ui">A cautious model makes cautious decisions.</b> The learned dynamics make re-heating look slow, so the MPC keeps the building warm overnight instead of letting it cool.</p>
+      </div>
+    </div>
+
+    <h3>Why the solar feature was removed</h3>
+    <div class="two">
+      <figure class="panel">
+        <div class="hbars">
+          <div class="hgroup"><h4>Mean solar radiation, W/m²</h4>
+            <div class="hb"><span>January, training</span><div class="track"><div class="fill" style="width:38.4%;background:#9AA9B6"></div></div><span class="v">19.9</span></div>
+            <div class="hb"><span>February, test</span><div class="track"><div class="fill" style="width:100%;background:var(--warm)"></div></div><span class="v">51.8</span></div></div>
+          <div class="hgroup"><h4>Peak solar radiation, W/m²</h4>
+            <div class="hb"><span>January, training</span><div class="track"><div class="fill" style="width:56.3%;background:#9AA9B6"></div></div><span class="v">197.7</span></div>
+            <div class="hb"><span>February, test</span><div class="track"><div class="fill" style="width:100%;background:var(--warm)"></div></div><span class="v">351.2</span></div></div>
+          <div class="hgroup"><h4>Daily solar energy, kWh/m²</h4>
+            <div class="hb"><span>January, training</span><div class="track"><div class="fill" style="width:38.7%;background:#9AA9B6"></div></div><span class="v">0.48</span></div>
+            <div class="hb"><span>February, test</span><div class="track"><div class="fill" style="width:100%;background:var(--warm)"></div></div><span class="v">1.24</span></div></div>
+        </div>
+        <figcaption>February had 2.6 times the daily solar energy of January, with peaks almost twice as high: conditions the model had never seen.</figcaption>
+      </figure>
+      <figure class="panel">
+        <div class="hbars">
+          <div class="hgroup"><h4>Discomfort at 0.25 K margin, K⋅h</h4>
+            <div class="hb"><span>With solar</span><div class="track"><div class="fill" style="width:100%;background:var(--ls)"></div></div><span class="v">0.435</span></div>
+            <div class="hb"><span>Without solar</span><div class="track"><div class="fill" style="width:40.3%;background:var(--ln)"></div></div><span class="v">0.175</span></div></div>
+          <div class="hgroup"><h4>Energy at 0.25 K margin, kWh/m²</h4>
+            <div class="hb"><span>With solar</span><div class="track"><div class="fill" style="width:99.9%;background:var(--ls)"></div></div><span class="v">3.190</span></div>
+            <div class="hb"><span>Without solar</span><div class="track"><div class="fill" style="width:100%;background:var(--ln)"></div></div><span class="v">3.193</span></div></div>
+        </div>
+        <figcaption>Removing the feature cut discomfort by 60% for practically the same energy.</figcaption>
+      </figure>
+    </div>
+
+    <h3>When does the morning warm-up start?</h3>
+    <figure class="panel">
+      <div id="warm" class="plot mid"></div>
+      <figcaption>Clock time of the first 15-minute step above 100 kW after midnight, on each weekday of the test. 00:00 means heating was already on at midnight. The baseline follows its clock; the MPCs decide from the forecast, day by day.</figcaption>
+    </figure>
+
+    <div class="take"><p>Judge a learned model by the decisions it makes in closed loop, not by how well it predicts.<span>The correction that predicted best did not heat best. Accuracy on the wrong conditions, or for the wrong horizon, can make the controller worse.</span></p></div>
+
+    <h3>Limitations and next steps</h3>
+    <div class="cols">
+      <div><h4>Limitations</h4><ul>
+        <li>Simulation only: one building, one two-week period, perfect weather forecasts.</li>
+        <li>The on/off heating produced by the setpoint translation raised peak demand by about 6% for RC-MPC.</li>
+        <li>The heat price is constant here, so there was no cheap period to shift heating into.</li></ul></div>
+      <div><h4>Next steps</h4><ul>
+        <li>Retrain the correction on data from the MPC's own operation (DAgger-style).</li>
+        <li>Size the margin from the model's uncertainty, as a chance constraint.</li>
+        <li>Add a terminal value from dynamic programming and a penalty on peak demand.</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- =================== FAQ =================== -->
+<section class="sec" id="faq">
+  <header><h2>Questions people ask</h2><p>And the short answers.</p></header>
+  <div class="body">
+    <details><summary>Why MPC and not reinforcement learning?</summary>
+      <p>The MPC plans with an explicit model, so comfort is a constraint it checks at every step rather than something it learns to respect by trial and error, and the model needs only a few weeks of data. A model-free agent would learn from many simulated episodes. Comparing the two on this building is a natural follow-up; this project studies the model side of model-based control.</p></details>
+    <details><summary>What do the scores mean?</summary>
+      <p><b class="ui">Energy</b> is the total heating energy per square metre of floor area over the test. <b class="ui">Discomfort</b> is in kelvin-hours: how far, and for how long, the room was below the comfort bound. <b class="ui">Peak heat</b> is the highest heating demand per square metre. All three are computed by BOPTEST itself from its detailed simulation, not from my controller's model.</p></details>
+    <details><summary>Why is the correction linear?</summary>
+      <p>A linear correction keeps the whole MPC a linear program, so it still solves in milliseconds every 15 minutes, and it is small enough to fit from one month of data and inspect weight by weight.</p></details>
+    <details><summary>What is the safety margin for?</summary>
+      <p>The model is never exact. Planning to stay a little above 21 °C leaves room for its errors. A larger margin buys comfort with energy, and graph A shows that exchange directly.</p></details>
+    <details><summary>Why did the learned model with a better fit do worse?</summary>
+      <p>It was trained to predict well, not to decide well. It learned from January conditions and from a building driven by random setpoints, but in the test it was used in sunnier weather and under its own control. Where it is cautious, the MPC heats more.</p></details>
+    <details><summary>Could this run in a real building?</summary>
+      <p>The interface is realistic: it only overrides the zone setpoint, which a building management system already exposes, and it needs a weather forecast. The results here assume a perfect forecast and one simulated building, so a real deployment would first need testing with forecast errors.</p></details>
+  </div>
+</section>
+
+<!-- =================== REPRODUCE =================== -->
+<section class="sec" id="reproduce">
+  <header><h2>Reproduce it</h2><p>The pipeline, in the order it runs.</p></header>
+  <div class="body">
+    <ol class="steps">
+      <li><div><b><code>step1_baseline.py</code></b><p>Runs the built-in controller on the test period. <code>check_reference.py</code> compares it with BOPTEST's stored reference.</p></div></li>
+      <li><div><b><code>step2_training_data.py</code></b><p>Collects January data with random setpoints, to excite the building's dynamics.</p></div></li>
+      <li><div><b><code>step3_fit_rc.py</code></b><p>Fits a, b₁ and b₂ by least squares and checks 24-hour predictions.</p></div></li>
+      <li><div><b><code>step4_mpc.py</code></b><p>Builds the MPC as a CVXPY linear program, with the plan-to-setpoint translation.</p></div></li>
+      <li><div><b><code>step5_mpc_boptest.py</code></b><p>Runs an MPC against BOPTEST in closed loop, for example <code>--model rc --margin 0.25</code>.</p></div></li>
+      <li><div><b><code>step6_learned.py</code></b><p>Fits the learned correction on 24-hour rollouts.</p></div></li>
+      <li><div><b><code>step7_results.py</code></b><p>Collects the KPIs of all runs and draws the result plots.</p></div></li>
+    </ol>
+<pre><code># start BOPTEST locally (API at http://127.0.0.1:8000), then:
+python step5_mpc_boptest.py --model rc --margin 0.25
+pytest                       # 7 tests</code></pre>
+
+    <h3>How the numbers were checked</h3>
+    <div class="two">
+      <figure class="panel">
+        <table><tr><th>First 48 h, baseline</th><th>BOPTEST reference</th><th>This project</th></tr>
+          <tr><td>Discomfort, K⋅h</td><td>0.12211</td><td>0.12211</td></tr>
+          <tr><td>Energy, kWh/m²</td><td>0.56341</td><td>0.56341</td></tr>
+          <tr><td>Cost, €/m²</td><td>0.04614</td><td>0.04614</td></tr>
+          <tr><td>Peak heat, kW/m²</td><td>0.02774</td><td>0.02774</td></tr></table>
+        <figcaption>The baseline on <code>peak_heat_day</code> with the dynamic price scenario reproduces BOPTEST's stored reference values exactly.</figcaption>
+      </figure>
+      <div class="prose" style="font-size:17px"><ul style="margin:0;padding-left:20px">
+        <li>Fitted on January, tested on two February weeks the models never saw.</li>
+        <li>Every score is BOPTEST's own KPI from its detailed simulation.</li>
+        <li>Seven tests check the physics and the controller: b₁ ≈ 1 − a, τ much longer than a step, forward Euler against <code>solve_ivp</code> within 0.05 K over 24 h, no heat when comfort never binds, comfort violations when heating is disabled, more energy for a larger margin, and the setpoint translation.</li>
+        <li>The simulator is deterministic and the training data are seeded, so every number reruns identically.</li></ul></div>
+    </div>
+
+    <h3>References</h3>
+    <div class="refs">
+      <p>[1] International Energy Agency, “Buildings,” iea.org/energy-system/buildings.</p>
+      <p>[2] D. Blum, J. Arroyo, S. Huang, J. Drgoňa, F. Jorissen, H. T. Walnum, Y. Chen, K. Benne, D. Vrabie, M. Wetter and L. Helsen, “Building optimization testing framework (BOPTEST) for simulation-based benchmarking of control strategies in buildings,” <i>Journal of Building Performance Simulation</i>, 14(5), 586–610, 2021.</p>
+      <p>Code, data and tests: <a href="https://github.com/mishalahamed46-collab/ift6162-mpc-heating">github.com/mishalahamed46-collab/ift6162-mpc-heating</a></p>
+    </div>
+  </div>
+</section>
+
+<footer><span>Mishal Ahamed Harlavi, IFT6162 final project, Fall 2026</span><span>Thanks to Prof. Pierre-Luc Bacon and the BOPTEST developers.</span></footer>
+
+<script>
+const C = {base:'#5F6B76', rc:'#2B6CB0', ls:'#C98A1E', ln:'#2F855A', bound:'#B42318'};
+const FONT = "Familjen Grotesk, system-ui, sans-serif";
+const L0 = {margin:{l:62,r:18,t:20,b:52}, paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'#fff',
+  font:{family:FONT, size:14, color:'#18232D'}, hoverlabel:{font:{family:FONT}},
+  xaxis:{gridcolor:'#E6EBEF', zeroline:false, linecolor:'#D5DDE3'}, yaxis:{gridcolor:'#E6EBEF', zeroline:false, linecolor:'#D5DDE3'}};
+const cfg = {displayModeBar:false, responsive:true};
+const $ = id => document.getElementById(id);
+const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const lay = (extra) => { const o = JSON.parse(JSON.stringify(L0));
+  for (const k in extra) o[k] = (typeof extra[k] === 'object' && !Array.isArray(extra[k]) && o[k]) ? {...o[k], ...extra[k]} : extra[k]; return o; };
+
+/* ---------- math ---------- */
+window.addEventListener('load', () => document.querySelectorAll('.tex').forEach(el =>
+  katex.render(el.textContent, el, {displayMode:true, throwOnError:false})));
+
+/* ---------- section highlight in nav ---------- */
+const navLinks = [...document.querySelectorAll('nav a')];
+const navObs = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting)
+  navLinks.forEach(a => a.classList.toggle('on', a.hash === '#' + e.target.id)); }), {rootMargin:'-40% 0px -55% 0px'});
+document.querySelectorAll('section.sec').forEach(s => navObs.observe(s));
+
+/* ---------- receding-horizon strip ---------- */
+(function(){
+  const g = $('rh'), NS = 'http://www.w3.org/2000/svg', x0 = 60, x1 = 920, y = 338, w = (x1 - x0) / 192;
+  const mk = (tag, a) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); g.appendChild(e); return e; };
+  mk('line', {x1:x0, y1:y + 22, x2:x1, y2:y + 22, stroke:'#D5DDE3', 'stroke-width':2});
+  for (let h = 0; h <= 48; h += 6) {
+    mk('line', {x1:x0 + h * 4 * w, y1:y + 18, x2:x0 + h * 4 * w, y2:y + 26, stroke:'#9AA9B6', 'stroke-width':1.5});
+    const t = mk('text', {x:x0 + h * 4 * w, y:y + 44, 'text-anchor':'middle', 'font-size':12, fill:'#5A6875'});
+    t.textContent = String(h % 24).padStart(2, '0') + ':00';
+  }
+  const win = mk('rect', {x:x0, y:y, width:96 * w, height:20, rx:3, fill:'#2B6CB0', opacity:.18});
+  const now = mk('rect', {x:x0, y:y, width:Math.max(w, 4), height:20, fill:'#0F2A3F'});
+  const lab = mk('text', {x:x0, y:y - 9, 'font-size':13.5, fill:'#0F2A3F'});
+  let k = 12;
+  const tick = () => {
+    [win, now, lab].forEach(e => e.setAttribute('x', x0 + k * w));
+    lab.textContent = `now ${String(Math.floor(k / 4)).padStart(2, '0')}:${String((k % 4) * 15).padStart(2, '0')}: plan 24 h, apply 15 min`;
+    k = (k + 1) % 96;
+  };
+  tick();
+  if (REDUCED) { $('loopSvg').pauseAnimations(); } else { setInterval(tick, 260); }
+})();
+
+/* ---------- official BOPTEST KPIs, 14 days (null = see results/kpi_table.csv) ---------- */
+const RUNS = [ // label, group, margin, discomfort K⋅h, energy kWh/m², peak kW/m²
+  ['Baseline','Baseline',null,0.1221,3.3216,0.0354],
+  ['RC-MPC, 0.5 K','RC-MPC',0.5,0.0474,3.1676,0.0374],
+  ['RC-MPC, 0.25 K','RC-MPC',0.25,0.1434,3.0759,0.0382],
+  ['RC-MPC, 0 K','RC-MPC',0,4.3861,2.9932,null],
+  ['Learned with solar, 0.5 K','Learned (with solar)',0.5,0,3.2861,null],
+  ['Learned with solar, 0.25 K','Learned (with solar)',0.25,0.4354,3.1898,null],
+  ['Learned with solar, 0 K','Learned (with solar)',0,8.1449,3.0988,null],
+  ['Learned, no solar, 0.5 K','Learned (no solar)',0.5,0,3.2930,0.0430],
+  ['Learned, no solar, 0.25 K','Learned (no solar)',0.25,0.1755,3.1926,0.0436]];
+const E0 = RUNS[0][4];
+const pct = e => { const d = 100 * (e / E0 - 1); return (d > 0 ? '+' : '−') + Math.abs(d).toFixed(1) + '%'; };
+const SW = {'Baseline':C.base, 'RC-MPC':C.rc, 'Learned (with solar)':C.ls, 'Learned (no solar)':C.ln};
+
+/* ---------- graph A ---------- */
+function table(sel){
+  let h = '<tr><th>Run</th><th>Discomfort, K⋅h</th><th>Energy, kWh/m²</th><th>vs baseline</th><th>Peak heat, kW/m²</th></tr>';
+  RUNS.forEach((r, i) => { h += `<tr class="${i === sel ? 'hl' : ''}"><td><span class="sw" style="background:${SW[r[1]]}"></span>${r[0]}</td><td>${r[3].toFixed(3)}</td><td>${r[4].toFixed(3)}</td><td>${i ? pct(r[4]) : '–'}</td><td>${r[5] == null ? '–' : r[5].toFixed(4)}</td></tr>`; });
+  $('kpiTable').innerHTML = h;
+}
+const GROUPS = [['RC-MPC', C.rc, 'circle', 'solid'], ['Learned (with solar)', C.ls, 'square', 'dash'], ['Learned (no solar)', C.ln, 'triangle-up', 'solid']];
+function pareto(show){
+  const tr = [];
+  GROUPS.forEach(([g, col, sym, dash]) => {
+    if (show === 'rc' && g !== 'RC-MPC') return;
+    if (show === 'learn' && g === 'RC-MPC') return;
+    const rs = RUNS.map((r, i) => [r, i]).filter(([r]) => r[1] === g).sort((a, b) => b[0][2] - a[0][2]);
+    tr.push({x:rs.map(([r]) => Math.max(r[3], 0.01)), y:rs.map(([r]) => r[4]), name:g, mode:'lines+markers+text',
+      text:rs.map(([r]) => r[2] + ' K'), textposition:g.includes('with') ? 'bottom right' : 'top right', textfont:{color:col, size:13},
+      customdata:rs.map(([, i]) => i), marker:{color:col, size:13, symbol:sym, line:{color:'#fff', width:1.5}}, line:{color:col, dash, width:2.5},
+      hovertext:rs.map(([r]) => `<b>${r[0]}</b><br>discomfort ${r[3].toFixed(3)} K⋅h<br>energy ${r[4].toFixed(3)} kWh/m² (${pct(r[4])})`), hoverinfo:'text'});
+  });
+  tr.push({x:[0.1221], y:[3.3216], name:'Baseline', mode:'markers', customdata:[0], marker:{color:C.base, size:22, symbol:'star', line:{color:'#fff', width:1.5}},
+    hovertext:['<b>Baseline</b><br>discomfort 0.122 K⋅h<br>energy 3.322 kWh/m²'], hoverinfo:'text'});
+  Plotly.react('pareto', tr, lay({legend:{orientation:'h', y:-0.2, font:{size:14}}, margin:{l:62,r:18,t:16,b:90},
+    xaxis:{title:{text:'Discomfort over 14 days, K⋅h (log scale)'}, type:'log', range:[-2.2, 1.15]},
+    yaxis:{title:{text:'Heating energy, kWh/m²'}, range:[2.96, 3.36]},
+    annotations:[{x:-2.12, y:2.975, xref:'x', yref:'y', text:'better', showarrow:true, ax:34, ay:-26, arrowcolor:'#9AA9B6', font:{color:'#5A6875'}, xanchor:'left'}]}), cfg);
+}
+pareto('all'); table(-1);
+$('pareto').on('plotly_click', ev => table(ev.points[0].customdata));
+function seg(id, cb){ document.querySelectorAll(`#${id} button`).forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll(`#${id} button`).forEach(x => x.setAttribute('aria-pressed', 'false')); b.setAttribute('aria-pressed', 'true'); cb(b.dataset.v); })); }
+seg('segShow', pareto);
+
+/* ---------- graph B ---------- */
+const KPI_IDX = {baseline:0, 'rc_0.5':1, 'rc_0.25':2, 'rc_0':3, 'ls_0.5':4, 'ls_0.25':5, 'ls_0':6, 'ln_0.5':7, 'ln_0.25':8};
+const XCOL = {rc:C.rc, ln:C.ln, ls:C.ls};
+let SD = null, margin = '0.25', win = 2;
+seg('segMargin', v => { margin = v; explorer(); }); seg('segWin', v => { win = +v; explorer(); });
+['xCtrl','xDay','xBase'].forEach(id => $(id).addEventListener('input', explorer));
+function hourTicks(h0, h1, step){
+  const v = [], t = [];
+  for (let h = Math.ceil(h0 / step) * step; h <= h1; h += step) { v.push(h);
+    t.push(h % 24 === 0 ? `<b>${DAYS[Math.floor(h / 24) % 7]}</b>` : String(h % 24).padStart(2, '0') + ':00'); }
+  return {tickvals:v, ticktext:t};
+}
+function explorer(){
+  const ctrl = $('xCtrl').value, key = `${ctrl}_${margin}`, ki = KPI_IDX[key];
+  $('oXd').textContent = +$('xDay').value + 1;
+  if (ki === undefined) ['kE','kDE','kD','kP'].forEach(i => $(i).textContent = 'not run');
+  else { const r = RUNS[ki]; $('kE').textContent = r[4].toFixed(2); $('kDE').textContent = pct(r[4]);
+         $('kD').textContent = r[3].toFixed(3); $('kP').textContent = r[5] == null ? '–' : r[5].toFixed(4); }
+  if (!SD) return;
+  $('xStatus').textContent = ki === undefined ? 'The learned MPC without solar was not run at 0 K. Choose another margin.'
+                                              : 'Real BOPTEST trajectories at 15-minute resolution.';
+  const d0 = Math.min(+$('xDay').value, 14 - win), k0 = d0 * 96, k1 = Math.min(SD.t_h.length, k0 + win * 96);
+  const h = SD.t_h.slice(k0, k1), tT = [], tQ = [];
+  tT.push({x:h, y:SD.lo.slice(k0, k1), name:'Comfort bound', line:{color:C.bound, width:1.6, dash:'dash', shape:'hv'}, hovertemplate:'%{y:.1f} °C<extra>bound</extra>'});
+  if ($('xBase').checked) { const b = SD.runs.baseline;
+    tT.push({x:h, y:b.T.slice(k0, k1), name:'Baseline', line:{color:C.base, width:2}, hovertemplate:'%{y:.2f} °C<extra>baseline</extra>'});
+    tQ.push({x:h, y:b.Q.slice(k0, k1), name:'Baseline', line:{color:C.base, width:1.6}, hovertemplate:'%{y:.0f} kW<extra>baseline</extra>'}); }
+  const run = SD.runs[key];
+  if (run) { const nm = `${run.controller}, ${margin} K`;
+    tT.push({x:h, y:run.T.slice(k0, k1), name:nm, line:{color:XCOL[ctrl], width:2.6}, hovertemplate:'%{y:.2f} °C<extra>' + nm + '</extra>'});
+    tQ.push({x:h, y:run.Q.slice(k0, k1), name:nm, line:{color:XCOL[ctrl], width:1.9}, hovertemplate:'%{y:.0f} kW<extra>' + nm + '</extra>'}); }
+  const tk = hourTicks(h[0], h[h.length - 1], win <= 2 ? 6 : 24);
+  const xa = {...tk, range:[h[0], h[h.length - 1]]};
+  Plotly.react('xT', tT, lay({yaxis:{title:{text:'Room temperature, °C'}, range:[14, 25]}, xaxis:xa, hovermode:'x unified', legend:{orientation:'h', y:1.16}}), cfg);
+  Plotly.react('xQ', tQ, lay({yaxis:{title:{text:'Heat used, kW'}, rangemode:'tozero'}, xaxis:xa, hovermode:'x unified', showlegend:false}), cfg);
+}
+
+/* ---------- thermal fingerprints (hero) ---------- */
+const FPSCALE = [[0,'#1F4E79'],[0.36,'#7FA7C9'],[0.62,'#E8EDEF'],[0.68,'#F4E2BE'],[0.78,'#F0C27B'],[0.88,'#E9A44C'],[1,'#B4432A']];
+function fingerprints(){
+  const nd = Math.min(14, Math.floor(SD.t_h.length / 96));
+  const xs = Array.from({length:96}, (_, j) => j / 4);
+  const ylab = Array.from({length:nd}, (_, d) => `${DAYS[d % 7]} ${d < 7 ? '1' : '2'}`);
+  [['baseline','fp0'], ['rc_0.25','fp1'], ['ln_0.25','fp2']].forEach(([key, div], i) => {
+    const T = SD.runs[key].T, z = [], txt = [];
+    for (let d = 0; d < nd; d++) { z.push(T.slice(d * 96, d * 96 + 96));
+      txt.push(xs.map(x => `${ylab[d].replace(/ \d/, '')}, week ${d < 7 ? 1 : 2}, ${String(Math.floor(x)).padStart(2,'0')}:${String((x % 1) * 60).padStart(2,'0')}`)); }
+    Plotly.newPlot(div, [{type:'heatmap', z, x:xs, y:ylab.map((_, d) => d), text:txt, colorscale:FPSCALE, zmin:14, zmax:25, showscale:false,
+      xgap:0, ygap:1.5, hovertemplate:'%{text}<br><b>%{z:.1f} °C</b><extra></extra>'}],
+      {margin:{l:i === 0 ? 52 : 8, r:4, t:4, b:30}, paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(0,0,0,0)',
+       font:{family:FONT, size:12, color:'#A9BFD0'}, hoverlabel:{font:{family:FONT}},
+       xaxis:{tickvals:[0,6,12,18,24], ticktext:['00','06','12','18','24'], showgrid:false, zeroline:false, range:[-0.125, 23.875]},
+       yaxis:{autorange:'reversed', tickvals:ylab.map((_, d) => d), ticktext:ylab, showticklabels:i === 0 || innerWidth < 900, showgrid:false, zeroline:false}},
+      {displayModeBar:false, responsive:true});
+  });
+  if (!REDUCED) $('fpGrid').classList.add('reveal');
+}
+
+(window.SITE_DATA ? Promise.resolve(window.SITE_DATA) : fetch('site_data.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }))
+  .then(d => { SD = d; fingerprints(); explorer(); })
+  .catch(() => {
+    const msg = 'No run data found. Run python make_site_data.py in the project folder; it writes site_data.js next to this page.';
+    $('fpGrid').style.display = 'none'; $('fpNote').textContent = msg;
+    $('xStatus').textContent = msg; $('xT').style.display = 'none'; $('xQ').style.display = 'none'; explorer(); });
+
+/* ---------- warm-up start times ---------- */
+const days = ['Mon','Tue','Wed','Thu','Fri','Mon','Tue','Wed','Thu','Fri'].map((d, i) => `${d} ${i < 5 ? 1 : 2}`);
+const hhmm = v => `${String(Math.floor(v)).padStart(2,'0')}:${String(Math.round((v % 1) * 60)).padStart(2,'0')}`;
+Plotly.newPlot('warm', [
+  ['Baseline',[3.25,5.25,5.25,5.25,5.25,1.0,5.25,5.25,5.25,5.25],C.base,'square'],
+  ['RC-MPC',[2.25,2.75,2.0,0.5,0.0,0.0,1.25,2.0,2.0,3.5],C.rc,'circle'],
+  ['Learned MPC',[0.25,0.25,1.0,0.0,0.0,0.0,0.75,1.5,1.75,0.75],C.ln,'triangle-up']].map(([n, v, c, s]) =>
+  ({x:days, y:v, name:n, mode:'lines+markers', marker:{color:c, size:12, symbol:s, line:{color:'#fff', width:1.5}}, line:{color:c, width:1.5, dash:'dot'},
+    text:v.map(hhmm), hovertemplate:'%{x}: %{text}<extra>' + n + '</extra>'})),
+  lay({legend:{orientation:'h', y:1.14}, yaxis:{title:{text:'Warm-up start'}, range:[-0.3, 6], tickvals:[0,1,2,3,4,5,6], ticktext:['00:00','01:00','02:00','03:00','04:00','05:00','06:00']},
+       xaxis:{type:'category'}}), cfg);
+</script>
+</body>
+</html>
